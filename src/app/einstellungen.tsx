@@ -15,7 +15,7 @@ import { heading, spaceToggles } from '../lib/web';
 import { useColors, useTheme } from '../lib/theme';
 import { COMPACT_MAX_WIDTH, CONTENT_MAX_WIDTH, fonts, space, themed } from '../theme';
 
-/** Einstellungen: Habits mit ihren Wochentagen, Tags für Aufgaben, helles oder dunkles Design. */
+/** Einstellungen: Habits mit ihren Wochentagen, Kategorien für Aufgaben, helles oder dunkles Design. */
 export default function SettingsScreen() {
   const { colors, theme, setTheme } = useTheme();
   const styles = getStyles(colors);
@@ -106,14 +106,14 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Tags: links der Name des Abschnitts, rechts die Liste mit Punkten. */}
+        {/* Kategorien (gespeichert als Tags): links der Name des Abschnitts, rechts die Liste mit Punkten. */}
         <View style={{ backgroundColor: colors.days[2], paddingVertical: rowY + 6, paddingHorizontal: gutter }}>
           <View style={[styles.inner, wide ? styles.innerWide : styles.innerCompact]}>
             <View style={wide ? styles.side : undefined}>
               <Text {...heading(2)} style={[styles.section, wide && styles.sectionWide]} maxFontSizeMultiplier={1.3}>
-                TAGS
+                KATEGORIEN
               </Text>
-              <Text style={styles.hint}>Zum Sortieren deiner Aufgaben, z. B. Schule.</Text>
+              <Text style={styles.hint}>Jede neue Aufgabe kommt in eine Kategorie, z. B. Schule.</Text>
             </View>
             <View style={wide ? styles.bodyWide : styles.bodyCompact}>
               {tags.map((tag) => (
@@ -123,7 +123,7 @@ export default function SettingsScreen() {
                   canHover={canHover}
                   onRename={(name) => rename(tag.id, name)}
                   onRemove={() =>
-                    confirmDelete(`Tag „${tag.name}“ löschen?`, 'Aufgaben verlieren nur diesen Tag, sonst nichts.', () =>
+                    confirmDelete(`Kategorie „${tag.name}“ löschen?`, 'Aufgaben verlieren nur diese Kategorie, sonst nichts.', () =>
                       remove(tag.id),
                     )
                   }
@@ -140,10 +140,10 @@ export default function SettingsScreen() {
                   }}
                   submitBehavior="submit"
                   blurOnSubmit={false}
-                  placeholder="Neuer Tag…"
+                  placeholder="Neue Kategorie…"
                   placeholderTextColor={colors.inkFaint}
                   returnKeyType="done"
-                  aria-label="Neuen Tag hinzufügen"
+                  aria-label="Neue Kategorie hinzufügen"
                   style={styles.input}
                 />
               </View>
@@ -346,13 +346,13 @@ function TagRow({ tag, canHover, onRename, onRemove }: TagRowProps) {
         }}
         onSubmitEditing={() => ref.current?.blur()}
         returnKeyType="done"
-        aria-label={`Tag „${tag.name}“ umbenennen`}
+        aria-label={`Kategorie „${tag.name}“ umbenennen`}
         style={[styles.input, styles.tagName, focused && styles.inputFocused]}
       />
       <Pressable
         onPress={onRemove}
         role="button"
-        aria-label={`Tag „${tag.name}“ löschen`}
+        aria-label={`Kategorie „${tag.name}“ löschen`}
         style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
       >
         <Icon name="close" size={16} color={colors.control} />

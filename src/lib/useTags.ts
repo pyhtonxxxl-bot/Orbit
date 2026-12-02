@@ -24,19 +24,24 @@ function parseTags(raw: string): Tag[] {
   return parsed.filter(isTag);
 }
 
-/** Tags für Aufgaben (z. B. „Schule“), bearbeitbar in den Einstellungen. */
+/** Kategorien für Aufgaben (z. B. „Schule“), bearbeitbar in den Einstellungen. Gespeichert als „Tags“. */
 export function useTags() {
   const { value: tags, setValue: setTags, loaded } = useStoredState(STORAGE_KEY, parseTags, DEFAULT_TAGS);
 
+  /** Legt eine Kategorie an (gleiche Namen nur einmal) und gibt ihre ID zurück, damit sie gleich gewählt werden kann. */
   const add = useCallback(
-    (name: string) => {
+    (name: string): string | undefined => {
       const trimmed = name.trim();
-      if (!trimmed) return;
+      if (!trimmed) return undefined;
+      const existing = tags.find((t) => t.name.toLowerCase() === trimmed.toLowerCase());
+      if (existing) return existing.id;
+      const id = newId();
       setTags((prev) =>
-        prev.some((t) => t.name.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, { id: newId(), name: trimmed }],
+        prev.some((t) => t.name.toLowerCase() === trimmed.toLowerCase()) ? prev : [...prev, { id, name: trimmed }],
       );
+      return id;
     },
-    [setTags],
+    [tags, setTags],
   );
 
   const rename = useCallback(
