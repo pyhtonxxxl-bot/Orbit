@@ -1,9 +1,10 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, ScrollView, Text, TextInput, View, type TextStyle } from 'react-native';
+import { Platform, Pressable, ScrollView, Text, TextInput, View, type TextStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Band } from '../components/health/Band';
+import { LinkButton } from '../components/LinkButton';
 import { PillButton, Toggle, WeekdayPicker } from '../components/health/Form';
 import { PageHeader } from '../components/shell/PageHeader';
 import { suggestWithClaude } from '../lib/ai';
@@ -29,7 +30,6 @@ import { useKeyboardInset } from '../lib/useKeyboardInset';
 import { useCanHover, useLayout } from '../lib/useLayout';
 import { useNow } from '../lib/useNow';
 import { useTasks } from '../lib/useTasks';
-import { enterActivates } from '../lib/web';
 import { fonts, themed } from '../theme';
 
 const tap = () => Haptics.selectionAsync().catch(() => {});
@@ -431,27 +431,6 @@ function Setup({ clientId, canHover, onClientId }: { clientId: string; canHover:
   );
 }
 
-function LinkButton({ label, url, canHover }: { label: string; url: string; canHover: boolean }) {
-  const styles = getStyles(useColors());
-  const [hovered, setHovered] = useState(false);
-  const open = () => {
-    Linking.openURL(url).catch(() => {});
-  };
-  return (
-    <Pressable
-      {...enterActivates(open)}
-      onPress={open}
-      onHoverIn={() => setHovered(true)}
-      onHoverOut={() => setHovered(false)}
-      role="link"
-      aria-label={`${label}, öffnet ${url}`}
-      style={({ pressed }) => [styles.link, canHover && hovered && styles.switchHovered, pressed && styles.pressed]}
-    >
-      <Text style={styles.linkText}>{label} ↗</Text>
-    </Pressable>
-  );
-}
-
 const getStyles = themed((colors) => ({
   root: {
     flex: 1,
@@ -609,20 +588,6 @@ const getStyles = themed((colors) => ({
     fontFamily: fonts.regular,
     fontSize: 16,
     color: colors.ink,
-  },
-  link: {
-    alignSelf: 'flex-start',
-    paddingVertical: 6,
-    paddingHorizontal: 10,
-    marginHorizontal: -10,
-    borderRadius: 999,
-    cursor: 'pointer',
-  },
-  linkText: {
-    fontFamily: fonts.semibold,
-    fontSize: 14,
-    color: colors.ink,
-    textDecorationLine: 'underline',
   },
   events: {
     gap: 14,

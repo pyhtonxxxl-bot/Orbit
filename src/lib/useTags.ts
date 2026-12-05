@@ -1,32 +1,19 @@
 import { useCallback } from 'react';
 
-import { newId, useStoredState } from './storage';
+import { newId } from './id';
+import { storeFor, useStore } from './storage';
+import { DEFAULT_TAGS, parseTags } from './tags';
 
-export type Tag = { id: string; name: string };
+export * from './tags';
 
 const STORAGE_KEY = 'orbit.tags.v1';
-// Für den Anfang, in den Einstellungen änderbar.
-const DEFAULT_TAGS: Tag[] = [
-  { id: 'schule', name: 'Schule' },
-  { id: 'arbeit', name: 'Arbeit' },
-  { id: 'privat', name: 'Privat' },
-];
 
-function isTag(value: unknown): value is Tag {
-  const t = value as Partial<Tag> | null;
-  return !!t && typeof t.id === 'string' && typeof t.name === 'string';
-}
-
-/** Liest gespeicherte Tags. Wirft, wenn sie nicht lesbar sind. */
-function parseTags(raw: string): Tag[] {
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error('Unerwartetes Format');
-  return parsed.filter(isTag);
-}
+/** Der gespeicherte Stand, auch für den Abgleich mit dem Orbit-Server. */
+export const tagsStore = () => storeFor(STORAGE_KEY, parseTags, DEFAULT_TAGS);
 
 /** Kategorien für Aufgaben (z. B. „Schule“), bearbeitbar in den Einstellungen. Gespeichert als „Tags“. */
 export function useTags() {
-  const { value: tags, setValue: setTags, loaded } = useStoredState(STORAGE_KEY, parseTags, DEFAULT_TAGS);
+  const { value: tags, setValue: setTags, loaded } = useStore(tagsStore());
 
   /** Legt eine Kategorie an (gleiche Namen nur einmal) und gibt ihre ID zurück, damit sie gleich gewählt werden kann. */
   const add = useCallback(

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ClaudeConnect } from '../components/ClaudeConnect';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/shell/PageHeader';
 import { confirmDelete } from '../lib/confirm';
@@ -15,7 +16,7 @@ import { heading, spaceToggles } from '../lib/web';
 import { useColors, useTheme } from '../lib/theme';
 import { COMPACT_MAX_WIDTH, CONTENT_MAX_WIDTH, fonts, space, themed } from '../theme';
 
-/** Einstellungen: Habits mit ihren Wochentagen, Kategorien für Aufgaben, helles oder dunkles Design. */
+/** Einstellungen: Habits mit ihren Wochentagen, Kategorien für Aufgaben, Claude-Verbindung, helles oder dunkles Design. */
 export default function SettingsScreen() {
   const { colors, theme, setTheme } = useTheme();
   const styles = getStyles(colors);
@@ -151,8 +152,23 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Claude als Sekretär: über den eigenen Orbit-Server Todos und Habits lesen, anlegen und abhaken. */}
+        <View style={{ backgroundColor: colors.days[3], paddingVertical: rowY + 6, paddingHorizontal: gutter }}>
+          <View style={[styles.inner, wide ? styles.innerWide : styles.innerCompact]}>
+            <View style={wide ? styles.side : undefined}>
+              <Text {...heading(2)} style={[styles.section, wide && styles.sectionWide]} maxFontSizeMultiplier={1.3}>
+                CLAUDE
+              </Text>
+              <Text style={styles.hint}>Dein Sekretär: Claude liest, legt an und hakt ab, Orbit gleicht sich dafür mit deinem Server ab.</Text>
+            </View>
+            <View style={wide ? styles.bodyWide : styles.bodyCompact}>
+              <ClaudeConnect canHover={canHover} />
+            </View>
+          </View>
+        </View>
+
         {/* Darstellung: hell oder Schwarz-Grau, gilt sofort für die ganze App. */}
-        <View style={[styles.band, { backgroundColor: colors.days[3], paddingVertical: rowY + 6, paddingHorizontal: gutter }]}>
+        <View style={[styles.band, { backgroundColor: colors.days[4], paddingVertical: rowY + 6, paddingHorizontal: gutter }]}>
           <View style={[styles.inner, wide ? styles.innerWide : styles.innerCompact]}>
             <View style={wide ? styles.side : undefined}>
               <Text {...heading(2)} style={[styles.section, wide && styles.sectionWide]} maxFontSizeMultiplier={1.3}>

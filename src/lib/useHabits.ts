@@ -1,91 +1,20 @@
 import { useCallback } from 'react';
 
-import { addDays, dateKey } from './date';
-import { newId, useStoredState } from './storage';
+import { normalizeDays, parseHabits, type Habit } from './habits';
+import { newId } from './id';
+import { storeFor, useStore } from './storage';
 
-export type Habit = {
-  id: string;
-  title: string;
-  createdAt: number;
-  /** Tage, an denen das Habit erledigt war, als `dateKey()`. */
-  done: string[];
-  /** Wochentage, an denen es sich wiederholt: 0 = Montag … 6 = Sonntag. Fehlt = jeden Tag. */
-  days?: number[];
-};
+export * from './habits';
 
 const STORAGE_KEY = 'orbit.habits.v1';
 const EMPTY: Habit[] = [];
 
-function isHabit(value: unknown): value is Habit {
-  const h = value as Partial<Habit> | null;
-  return (
-    !!h &&
-    typeof h.id === 'string' &&
-    typeof h.title === 'string' &&
-    Array.isArray(h.done) &&
-    h.done.every((d) => typeof d === 'string') &&
-    (h.days === undefined || (Array.isArray(h.days) && h.days.every((d) => Number.isInteger(d) && d >= 0 && d <= 6)))
-  );
-}
-
-/** Liest gespeicherte Habits. Wirft, wenn sie nicht lesbar sind, statt still mit `[]` weiterzumachen. */
-function parseHabits(raw: string): Habit[] {
-  const parsed: unknown = JSON.parse(raw);
-  if (!Array.isArray(parsed)) throw new Error('Unerwartetes Format');
-  return parsed.filter(isHabit);
-}
-
-/** Montag = 0 … Sonntag = 6. */
-export function weekdayIndex(date: Date): number {
-  return (date.getDay() + 6) % 7;
-}
-
-/** Steht das Habit an diesem Tag an? */
-export function isScheduled(habit: Habit, date: Date): boolean {
-  return !habit.days || habit.days.includes(weekdayIndex(date));
-}
-
-/** Wiederholt es sich jeden Tag? */
-export function isDaily(habit: Habit): boolean {
-  return !habit.days || habit.days.length === 7;
-}
-
-/**
- * Serie: wie oft in Folge das Habit an seinen Tagen erledigt war, bis heute. Tage, an denen es nicht
- * ansteht, zählen nicht und reißen nichts. Ist es heute noch offen, reißt die Serie erst morgen.
- */
-export function streak(habit: Habit, today: Date): number {
-  if (habit.days && habit.days.length === 0) return 0;
-  const done = new Set(habit.done);
-  let day = isScheduled(habit, today) && done.has(dateKey(today)) ? today : addDays(today, -1);
-  let count = 0;
-  // Höchstens zehn Jahre zurück, damit eine Lücke in den Daten nie zur Endlosschleife wird.
-  for (let i = 0; i < 3660; i += 1) {
-    if (isScheduled(habit, day)) {
-      if (!done.has(dateKey(day))) break;
-      count += 1;
-    }
-    day = addDays(day, -1);
-  }
-  return count;
-}
-
-/** `3 Tage in Folge` (täglich) bzw. `3× in Folge`, kurz `3 Tage` / `3×`. Ohne Serie leer. */
-export function streakText(count: number, long = true, daily = true): string {
-  if (count === 0) return '';
-  const short = daily ? `${count} ${count === 1 ? 'Tag' : 'Tage'}` : `${count}×`;
-  return long ? `${short} in Folge` : short;
-}
-
-/** Sortiert, ohne Doppelte; alle sieben Tage heißt „jeden Tag“ und wird gar nicht gespeichert. */
-function normalizeDays(days: number[]): number[] | undefined {
-  const clean = [...new Set(days)].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
-  return clean.length === 7 ? undefined : clean;
-}
+/** Der gespeicherte Stand, auch für den Abgleich mit dem Orbit-Server. */
+export const habitsStore = () => storeFor(STORAGE_KEY, parseHabits, EMPTY);
 
 /** Habits: was sich wiederholt, mit einem frischen Kästchen an jedem Tag, an dem es ansteht. */
 export function useHabits() {
-  const { value: habits, setValue: setHabits, loaded } = useStoredState(STORAGE_KEY, parseHabits, EMPTY);
+  const { value: habits, setValue: setHabits, loaded } = useStore(habitsStore());
 
   /** Neues Habit, standardmäßig jeden Tag. */
   const add = useCallback(
