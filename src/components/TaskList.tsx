@@ -13,6 +13,8 @@ type Props = {
   /** Wochentag, für „Aufgabe für Montag hinzufügen“. */
   label: string;
   items: Occurrence[];
+  /** Kategorie-Namen nach ID, für das leise Schild neben der Beschreibung. */
+  tagNames?: Record<string, string>;
   todayKey: string;
   canHover: boolean;
   /** Offene Aufgabe im Fenster, als `id@dateKey`. */
@@ -24,7 +26,7 @@ type Props = {
 };
 
 /** Die Aufgaben eines Tages. Nach dem Abhaken fragt eine leise Zeile, wie viele Stunden es waren. */
-export function TaskList({ label, items, todayKey, canHover, selected, onToggle, onOpen, onHours, onAdd }: Props) {
+export function TaskList({ label, items, tagNames, todayKey, canHover, selected, onToggle, onOpen, onHours, onAdd }: Props) {
   // Bei welcher Aufgabe gerade nach Stunden gefragt wird (immer nur eine).
   const [asking, setAsking] = useState<string | null>(null);
 
@@ -36,6 +38,7 @@ export function TaskList({ label, items, todayKey, canHover, selected, onToggle,
           <Fragment key={key}>
             <TaskItem
               item={item}
+              category={item.task.tags?.map((id) => tagNames?.[id]).find(Boolean)}
               todayKey={todayKey}
               canHover={canHover}
               selected={key === selected}

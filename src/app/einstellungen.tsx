@@ -2,6 +2,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { ClaudeConnect } from '../components/ClaudeConnect';
 import { Icon } from '../components/Icon';
 import { PageHeader } from '../components/shell/PageHeader';
 import { confirmDelete } from '../lib/confirm';
@@ -15,7 +16,7 @@ import { heading, spaceToggles } from '../lib/web';
 import { useColors, useTheme } from '../lib/theme';
 import { COMPACT_MAX_WIDTH, CONTENT_MAX_WIDTH, fonts, space, themed } from '../theme';
 
-/** Einstellungen: Habits mit ihren Wochentagen, Tags für Aufgaben, helles oder dunkles Design. */
+/** Einstellungen: Habits mit ihren Wochentagen, Kategorien für Aufgaben, Claude-Verbindung, helles oder dunkles Design. */
 export default function SettingsScreen() {
   const { colors, theme, setTheme } = useTheme();
   const styles = getStyles(colors);
@@ -106,14 +107,14 @@ export default function SettingsScreen() {
           </View>
         </View>
 
-        {/* Tags: links der Name des Abschnitts, rechts die Liste mit Punkten. */}
+        {/* Kategorien (gespeichert als Tags): links der Name des Abschnitts, rechts die Liste mit Punkten. */}
         <View style={{ backgroundColor: colors.days[2], paddingVertical: rowY + 6, paddingHorizontal: gutter }}>
           <View style={[styles.inner, wide ? styles.innerWide : styles.innerCompact]}>
             <View style={wide ? styles.side : undefined}>
               <Text {...heading(2)} style={[styles.section, wide && styles.sectionWide]} maxFontSizeMultiplier={1.3}>
-                TAGS
+                KATEGORIEN
               </Text>
-              <Text style={styles.hint}>Zum Sortieren deiner Aufgaben, z. B. Schule.</Text>
+              <Text style={styles.hint}>Jede neue Aufgabe kommt in eine Kategorie, z. B. Schule.</Text>
             </View>
             <View style={wide ? styles.bodyWide : styles.bodyCompact}>
               {tags.map((tag) => (
@@ -123,7 +124,7 @@ export default function SettingsScreen() {
                   canHover={canHover}
                   onRename={(name) => rename(tag.id, name)}
                   onRemove={() =>
-                    confirmDelete(`Tag „${tag.name}“ löschen?`, 'Aufgaben verlieren nur diesen Tag, sonst nichts.', () =>
+                    confirmDelete(`Kategorie „${tag.name}“ löschen?`, 'Aufgaben verlieren nur diese Kategorie, sonst nichts.', () =>
                       remove(tag.id),
                     )
                   }
@@ -140,10 +141,10 @@ export default function SettingsScreen() {
                   }}
                   submitBehavior="submit"
                   blurOnSubmit={false}
-                  placeholder="Neuer Tag…"
+                  placeholder="Neue Kategorie…"
                   placeholderTextColor={colors.inkFaint}
                   returnKeyType="done"
-                  aria-label="Neuen Tag hinzufügen"
+                  aria-label="Neue Kategorie hinzufügen"
                   style={styles.input}
                 />
               </View>
@@ -151,8 +152,23 @@ export default function SettingsScreen() {
           </View>
         </View>
 
+        {/* Claude als Sekretär: über den eigenen Orbit-Server Todos und Habits lesen, anlegen und abhaken. */}
+        <View style={{ backgroundColor: colors.days[3], paddingVertical: rowY + 6, paddingHorizontal: gutter }}>
+          <View style={[styles.inner, wide ? styles.innerWide : styles.innerCompact]}>
+            <View style={wide ? styles.side : undefined}>
+              <Text {...heading(2)} style={[styles.section, wide && styles.sectionWide]} maxFontSizeMultiplier={1.3}>
+                CLAUDE
+              </Text>
+              <Text style={styles.hint}>Dein Sekretär: Claude liest, legt an und hakt ab, Orbit gleicht sich dafür mit deinem Server ab.</Text>
+            </View>
+            <View style={wide ? styles.bodyWide : styles.bodyCompact}>
+              <ClaudeConnect canHover={canHover} />
+            </View>
+          </View>
+        </View>
+
         {/* Darstellung: hell oder Schwarz-Grau, gilt sofort für die ganze App. */}
-        <View style={[styles.band, { backgroundColor: colors.days[3], paddingVertical: rowY + 6, paddingHorizontal: gutter }]}>
+        <View style={[styles.band, { backgroundColor: colors.days[4], paddingVertical: rowY + 6, paddingHorizontal: gutter }]}>
           <View style={[styles.inner, wide ? styles.innerWide : styles.innerCompact]}>
             <View style={wide ? styles.side : undefined}>
               <Text {...heading(2)} style={[styles.section, wide && styles.sectionWide]} maxFontSizeMultiplier={1.3}>
@@ -346,13 +362,13 @@ function TagRow({ tag, canHover, onRename, onRemove }: TagRowProps) {
         }}
         onSubmitEditing={() => ref.current?.blur()}
         returnKeyType="done"
-        aria-label={`Tag „${tag.name}“ umbenennen`}
+        aria-label={`Kategorie „${tag.name}“ umbenennen`}
         style={[styles.input, styles.tagName, focused && styles.inputFocused]}
       />
       <Pressable
         onPress={onRemove}
         role="button"
-        aria-label={`Tag „${tag.name}“ löschen`}
+        aria-label={`Kategorie „${tag.name}“ löschen`}
         style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
       >
         <Icon name="close" size={16} color={colors.control} />

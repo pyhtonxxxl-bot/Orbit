@@ -11,11 +11,13 @@ import {
   Text,
   TextInput,
   View,
+  type TextStyle,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { formatLongDate, fromDateKey } from '../lib/date';
 import { useKeyboardInset } from '../lib/useKeyboardInset';
+import { useCanHover } from '../lib/useLayout';
 import type { PanelState } from '../lib/useTaskPanel';
 import type { Tag } from '../lib/useTags';
 import {
@@ -30,7 +32,7 @@ import {
   type Task,
   type TaskDetails,
 } from '../lib/useTasks';
-import { focusFirst, spaceToggles } from '../lib/web';
+import { focusFirst, heading, spaceToggles } from '../lib/web';
 import { useColors } from '../lib/theme';
 import { fonts, themed } from '../theme';
 import { Checkbox } from './Checkbox';
@@ -53,11 +55,15 @@ type Props = {
   /** Gearbeitete Stunden an diesem Tag, ohne Zahl gelöscht. */
   onHours: (hours: number | undefined) => void;
   onRemove: () => void;
-  /** Zu den Einstellungen, um Tags anzulegen oder umzubenennen. */
+  /** Zu den Einstellungen, um Kategorien anzulegen oder umzubenennen. */
   onEditTags: () => void;
+  /** Neue Kategorie direkt beim Anlegen einer Aufgabe, gibt ihre ID zurück. */
+  onAddTag: (name: string) => string | undefined;
 };
 
 const isWeb = Platform.OS === 'web';
+/** Kein Browser-Fokusrahmen in Eingabefeldern (outlineWidth allein reicht in Chrome nicht). */
+const NO_OUTLINE = (isWeb ? { outlineStyle: 'none' } : {}) as TextStyle;
 
 /** `orbit.app` → `https://orbit.app`. Leer bleibt leer. */
 function normalizeLink(raw: string): string {
@@ -82,8 +88,9 @@ function hoursInput(hours: number | undefined): string {
 }
 
 /**
- * Fenster für eine Aufgabe: Beschreibung, Bis, Stunden, Link und Tags. Neue Aufgaben entstehen hier
- * auch (Plus oder Klick auf einen Tag). Schließen mit ×, Escape oder (Handy) Tippen daneben.
+ * Fenster für eine Aufgabe: Beschreibung, Bis, Stunden, Link und Kategorie. Neue Aufgaben entstehen hier
+ * auch (Plus oder Klick auf einen Tag): erst die Kategorie wählen, dann die Beschreibung.
+ * Schließen mit ×, Escape oder (Handy) Tippen daneben.
  */
 export function TaskPanel({
   state,
@@ -98,17 +105,22 @@ export function TaskPanel({
   onHours,
   onRemove,
   onEditTags,
+  onAddTag,
 }: Props) {
   const colors = useColors();
   const styles = getStyles(colors);
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboardInset();
+  // Mit Maus und Tastatur: Zahlen-Tasten für die Kategorien anzeigen (am Handy nutzlos).
+  const keys = useCanHover();
   const isNew = state.mode === 'new';
   const [title, setTitle] = useState(task?.title ?? '');
   const [link, setLink] = useState(task?.link ?? '');
   // Neue Aufgabe: alles bleibt im Entwurf, bis „Hinzufügen“. Bestehende: Fälligkeit und Tags gelten sofort.
   const [draftDue, setDraftDue] = useState<string | undefined>(undefined);
-  const [draftTags, setDraftTags] = useState<string[]>([]);
+  // Neue Aufgabe: zuerst die Kategorie. Solange keine gewählt ist, zeigt das Fenster nur die Auswahl.
+  const [category, setCategory] = useState<string | null>(null);
+  const [newCategory, setNewCategory] = useState('');
   const [draftOn, setDraftOn] = useState<string[] | undefined>(undefined);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [daysOpen, setDaysOpen] = useState(false);
@@ -118,7 +130,8 @@ export function TaskPanel({
   const [slide] = useState(() => new Animated.Value(wide ? 1 : 0));
 
   const due = isNew ? draftDue : task?.due;
-  const selectedTags = isNew ? draftTags : (task?.tags ?? []);
+  const choosing = isNew && !category;
+  const selectedTags = isNew ? (category ? [category] : []) : (task?.tags ?? []);
   const validLink = normalizeLink(link);
   // Bestehende Aufgabe: Haken und Stunden gelten für den Tag, an dem das Fenster geöffnet wurde.
   const date = state.mode === 'edit' ? state.date : state.day;
@@ -154,15 +167,21 @@ export function TaskPanel({
     if (isNew) setDraftOn(next);
     else onUpdate({ on: next });
   };
-  const toggleTag = (id: string) => {
-    const next = selectedTags.includes(id) ? selectedTags.filter((t) => t !== id) : [...selectedTags, id];
-    if (isNew) setDraftTags(next);
-    else onUpdate({ tags: next });
+  // Eine Kategorie pro Aufgabe: wählen ersetzt die bisherige.
+  const pickTag = (id: string) => {
+    if (isNew) setCategory(id);
+    else if (!(selectedTags.length === 1 && selectedTags[0] === id)) onUpdate({ tags: [id] });
+  };
+  const addCategory = () => {
+    const id = onAddTag(newCategory);
+    if (!id) return;
+    setNewCategory('');
+    setCategory(id);
   };
   const create = () => {
     const trimmed = title.trim();
     if (!trimmed) return;
-    onCreate(state.day, { title: trimmed, due: draftDue, link: validLink || undefined, tags: draftTags, on: draftOn });
+    onCreate(state.day, { title: trimmed, due: draftDue, link: validLink || undefined, tags: category ? [category] : [], on: draftOn });
     onClose();
   };
   const commitHours = () => {
@@ -207,6 +226,25 @@ export function TaskPanel({
     return () => sub.remove();
   }, []);
 
+  // PC: bei der Kategorie-Auswahl wählen die Tasten 1 bis 9 direkt (nicht, solange man eine neue eintippt).
+  const tagsRef = useRef(tags);
+  useEffect(() => {
+    tagsRef.current = tags;
+  });
+  useEffect(() => {
+    if (!isWeb || !choosing || typeof document === 'undefined') return;
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || (target && /^(INPUT|TEXTAREA)$/.test(target.tagName))) return;
+      const tag = /^[1-9]$/.test(e.key) ? tagsRef.current[Number(e.key) - 1] : undefined;
+      if (!tag) return;
+      e.preventDefault();
+      setCategory(tag.id);
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [choosing]);
+
   // Tastatur im Browser: Fokus ins Fenster, beim Schließen zurück dorthin, wo er vorher war.
   useEffect(() => {
     if (!isWeb || typeof document === 'undefined') return;
@@ -225,7 +263,77 @@ export function TaskPanel({
 
   const dayLine = isNew ? `Ab ${formatLongDate(fromDateKey(state.day))}` : formatLongDate(fromDateKey(date));
 
-  const content = (
+  // Schritt 1 einer neuen Aufgabe: die Kategorie. Erst danach kommt die Beschreibung.
+  const chooser = (
+    <>
+      <View style={styles.top}>
+        <Text style={styles.stepTitle} {...heading(2)}>
+          Neue Aufgabe
+        </Text>
+        <Pressable
+          onPress={close}
+          role="button"
+          aria-label="Schließen"
+          style={({ pressed }) => [styles.close, pressed && styles.pressed]}
+        >
+          <Icon name="close" size={20} color={colors.control} />
+        </Pressable>
+      </View>
+      <Text style={styles.stepDay}>{dayLine}</Text>
+      <Text style={styles.stepQuestion}>Welche Kategorie?</Text>
+      <View style={styles.categories} role="radiogroup" aria-label="Kategorie">
+        {tags.map((tag, i) => (
+          <Pressable
+            key={tag.id}
+            {...spaceToggles(() => setCategory(tag.id))}
+            onPress={() => setCategory(tag.id)}
+            role="radio"
+            aria-checked={false}
+            aria-label={keys && i < 9 ? `${tag.name}, Taste ${i + 1}` : tag.name}
+            style={({ pressed, hovered }: { pressed: boolean; hovered?: boolean }) => [
+              styles.category,
+              hovered && styles.categoryHovered,
+              pressed && styles.pressed,
+            ]}
+          >
+            {keys && i < 9 && <Text style={styles.categoryKey}>{i + 1}</Text>}
+            <Text style={styles.categoryName}>{tag.name}</Text>
+            <Icon name="arrow" size={16} color={colors.control} />
+          </Pressable>
+        ))}
+      </View>
+      <View style={styles.newCategory}>
+        <Icon name="plus" size={16} color={colors.inkFaint} />
+        <TextInput
+          value={newCategory}
+          onChangeText={setNewCategory}
+          onSubmitEditing={addCategory}
+          onKeyPress={escapeCloses}
+          submitBehavior="submit"
+          autoFocus={tags.length === 0}
+          placeholder={tags.length === 0 ? 'Erste Kategorie, z. B. Schule…' : 'Neue Kategorie…'}
+          placeholderTextColor={colors.inkFaint}
+          returnKeyType="done"
+          aria-label="Neue Kategorie anlegen"
+          style={[styles.linkInput, NO_OUTLINE]}
+        />
+        {!!newCategory.trim() && (
+          <Pressable
+            onPress={addCategory}
+            role="button"
+            aria-label={`Kategorie „${newCategory.trim()}“ anlegen und wählen`}
+            style={({ pressed }) => [styles.addCategory, pressed && styles.pressed]}
+          >
+            <Text style={styles.addCategoryText}>Anlegen</Text>
+          </Pressable>
+        )}
+      </View>
+    </>
+  );
+
+  const content = choosing ? (
+    chooser
+  ) : (
     <>
       <View style={styles.top}>
         {isNew ? (
@@ -260,7 +368,7 @@ export function TaskPanel({
           placeholder="Beschreibung…"
           placeholderTextColor={colors.inkFaint}
           aria-label="Beschreibung"
-          style={[styles.title, isWeb && { height: Math.max(31, titleHeight) }, done && styles.titleDone]}
+          style={[styles.title, isWeb && { height: Math.max(31, titleHeight) }, done && styles.titleDone, NO_OUTLINE]}
         />
         <Pressable
           onPress={close}
@@ -354,7 +462,7 @@ export function TaskPanel({
                 inputMode="decimal"
                 returnKeyType="done"
                 aria-label={`Stunden am ${formatLongDate(fromDateKey(date))}`}
-                style={styles.hoursInput}
+                style={[styles.hoursInput, NO_OUTLINE]}
               />
               <Text style={styles.hoursUnit}>
                 Std.{ranged ? ` am ${formatLongDate(fromDateKey(date)).split(',')[0]}` : ''}
@@ -380,7 +488,7 @@ export function TaskPanel({
               inputMode="url"
               returnKeyType="done"
               aria-label="Link"
-              style={styles.linkInput}
+              style={[styles.linkInput, NO_OUTLINE]}
             />
             {!!validLink && (
               <Pressable
@@ -396,16 +504,16 @@ export function TaskPanel({
           </View>
         </Row>
 
-        <Row label="Tags">
-          <View style={styles.tags}>
+        <Row label="Kategorie">
+          <View style={styles.tags} role="radiogroup" aria-label="Kategorie">
             {tags.map((tag) => {
               const on = selectedTags.includes(tag.id);
               return (
                 <Pressable
                   key={tag.id}
-                  {...spaceToggles(() => toggleTag(tag.id))}
-                  onPress={() => toggleTag(tag.id)}
-                  role="checkbox"
+                  {...spaceToggles(() => pickTag(tag.id))}
+                  onPress={() => pickTag(tag.id)}
+                  role="radio"
                   aria-checked={on}
                   aria-label={tag.name}
                   style={({ pressed }) => [styles.tag, pressed && styles.pressed]}
@@ -418,10 +526,10 @@ export function TaskPanel({
             <Pressable
               onPress={onEditTags}
               role="link"
-              aria-label="Tags bearbeiten"
+              aria-label="Kategorien bearbeiten"
               style={({ pressed }) => [styles.tag, pressed && styles.pressed]}
             >
-              <Text style={styles.editTags}>{tags.length === 0 ? 'Tags anlegen' : 'Bearbeiten'}</Text>
+              <Text style={styles.editTags}>{tags.length === 0 ? 'Kategorien anlegen' : 'Bearbeiten'}</Text>
             </Pressable>
           </View>
         </Row>
@@ -635,7 +743,7 @@ const getStyles = themed((colors) => ({
     paddingVertical: 8,
   },
   rowHead: {
-    width: 76,
+    width: 96,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -779,6 +887,86 @@ const getStyles = themed((colors) => ({
   tagTextOn: {
     fontFamily: fonts.medium,
     color: colors.ink,
+  },
+  // Kategorie-Auswahl (Schritt 1 einer neuen Aufgabe)
+  stepTitle: {
+    flex: 1,
+    paddingVertical: 2,
+    fontFamily: fonts.medium,
+    fontSize: 20,
+    lineHeight: 27,
+    color: colors.ink,
+  },
+  stepDay: {
+    marginTop: 4,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+    color: colors.inkMuted,
+  },
+  stepQuestion: {
+    marginTop: 18,
+    marginBottom: 6,
+    fontFamily: fonts.semibold,
+    fontSize: 13,
+    letterSpacing: 1.2,
+    textTransform: 'uppercase',
+    color: colors.inkMuted,
+  },
+  categories: {
+    gap: 2,
+  },
+  category: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    marginHorizontal: -10,
+    paddingHorizontal: 10,
+    borderRadius: 10,
+    cursor: 'pointer',
+  },
+  categoryHovered: {
+    backgroundColor: colors.hover,
+  },
+  categoryKey: {
+    width: 22,
+    height: 22,
+    lineHeight: 20,
+    textAlign: 'center',
+    borderRadius: 6,
+    borderWidth: 1.5,
+    borderColor: colors.control,
+    fontFamily: fonts.semibold,
+    fontSize: 12,
+    color: colors.inkMuted,
+  },
+  categoryName: {
+    flex: 1,
+    fontFamily: fonts.medium,
+    fontSize: 18,
+    color: colors.ink,
+  },
+  newCategory: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 44,
+    marginTop: 6,
+    paddingTop: 6,
+    borderTopWidth: 1,
+    borderTopColor: colors.sidebarLine,
+  },
+  addCategory: {
+    paddingVertical: 6,
+    paddingHorizontal: 14,
+    borderRadius: 999,
+    backgroundColor: colors.pill,
+    cursor: 'pointer',
+  },
+  addCategoryText: {
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+    color: colors.inverse,
   },
   editTags: {
     fontFamily: fonts.regular,
