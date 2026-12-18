@@ -40,7 +40,9 @@ export default function TodosScreen() {
   const hasHeader = !!shell && !shell.sidebarDocked;
   const now = useNow();
   const { tasks, loaded, add, update, toggle, setHours, remove } = useTasks();
-  const { tags } = useTags();
+  const { tags, add: addTag } = useTags();
+  // Kategorie-Namen für die Liste: neben jeder Aufgabe steht leise, wohin sie gehört.
+  const tagNames = Object.fromEntries(tags.map((t) => [t.id, t.name]));
   const { panel, task: panelTask, openNew, openTask, close, moveTo } = useTaskPanel(tasks);
   const keyboard = useKeyboardInset();
 
@@ -142,6 +144,7 @@ export default function TodosScreen() {
               <TaskList
                 label={label}
                 items={items}
+                tagNames={tagNames}
                 todayKey={todayKey}
                 canHover={canHover}
                 selected={panel?.mode === 'edit' ? `${panel.id}@${panel.date}` : undefined}
@@ -208,6 +211,7 @@ export default function TodosScreen() {
             close();
             router.navigate('/einstellungen');
           }}
+          onAddTag={addTag}
         />
       )}
     </View>

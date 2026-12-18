@@ -11,6 +11,7 @@ import { Platform, View } from 'react-native';
 
 import { LockScreen } from '../components/gate/LockScreen';
 import { Shell } from '../components/shell/Shell';
+import { startSync } from '../lib/sync/engine';
 import { setInert } from '../lib/web';
 import { ThemeProvider, useTheme } from '../lib/theme';
 import { themed } from '../theme';
@@ -23,6 +24,9 @@ const skipGate =
 
 /** Ganz außen das Design (hell/dunkel), damit alles darunter die richtigen Farben bekommt. */
 export default function RootLayout() {
+  // Abgleich mit dem Orbit-Server, falls in den Einstellungen verbunden (für Claude und weitere Geräte).
+  useEffect(() => startSync(), []);
+
   return (
     <ThemeProvider>
       <App />

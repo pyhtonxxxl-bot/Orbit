@@ -168,6 +168,7 @@ export default function HomeScreen() {
           <TaskList
             label="Heute"
             items={today}
+            tagNames={Object.fromEntries(tags.tags.map((t) => [t.id, t.name]))}
             todayKey={todayKey}
             canHover={canHover}
             selected={panel?.mode === 'edit' ? `${panel.id}@${panel.date}` : undefined}
@@ -259,6 +260,7 @@ export default function HomeScreen() {
             close();
             router.navigate('/einstellungen');
           }}
+          onAddTag={tags.add}
         />
       )}
     </View>

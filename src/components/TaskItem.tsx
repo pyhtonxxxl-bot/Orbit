@@ -9,6 +9,8 @@ import { Checkbox } from './Checkbox';
 
 type Props = {
   item: Occurrence;
+  /** Name der Kategorie, steht leise hinter der Beschreibung. */
+  category?: string;
   todayKey: string;
   /** Maus/Trackpad: Hover-Fläche zeigen. */
   canHover: boolean;
@@ -22,7 +24,7 @@ type Props = {
  * Eine Aufgabe in der Liste: das Kästchen und die Beschreibung, dahinter leise die Stunden des Tages.
  * Alles andere steht im Fenster.
  */
-export function TaskItem({ item, todayKey, canHover, selected = false, onToggle, onOpen }: Props) {
+export function TaskItem({ item, category, todayKey, canHover, selected = false, onToggle, onOpen }: Props) {
   const colors = useColors();
   const styles = getStyles(colors);
   const [hovered, setHovered] = useState(false);
@@ -52,10 +54,11 @@ export function TaskItem({ item, todayKey, canHover, selected = false, onToggle,
         onHoverIn={() => setHovered(true)}
         onHoverOut={() => setHovered(false)}
         role="button"
-        aria-label={`${task.title}${hours ? `, ${formatHours(hours)}` : ''}, Details`}
+        aria-label={`${task.title}${category ? `, ${category}` : ''}${hours ? `, ${formatHours(hours)}` : ''}, Details`}
         style={({ pressed }) => [styles.open, pressed && styles.pressed]}
       >
         <Text style={[styles.title, done && styles.titleDone]}>{task.title}</Text>
+        {!!category && <Text style={styles.category}>{category}</Text>}
         {!!hours && <Text style={styles.hours}>{formatHours(hours)}</Text>}
         {badge && (
           <View style={styles.badge}>
@@ -111,6 +114,13 @@ const getStyles = themed((colors) => ({
     color: colors.done,
     textDecorationLine: 'line-through',
     textDecorationColor: colors.accent,
+  },
+  category: {
+    fontFamily: fonts.medium,
+    fontSize: 13,
+    lineHeight: 22,
+    letterSpacing: 0.3,
+    color: colors.inkFaint,
   },
   hours: {
     fontFamily: fonts.regular,
